@@ -41,6 +41,7 @@ function mapOrderDescription(orderDescription) {
 function toSummaryRow(row) {
   const total = Number(row.TOTAL || 0);
   const notInErp = Number(row['NOT IN ERP'] || 0);
+  const errors = Number(row.Errors || 0);
   return {
     locationId: row.sLocationID || row.LocationName,
     locationName: row.LocationName || row.sLocationID,
@@ -48,18 +49,33 @@ function toSummaryRow(row) {
     orderType: mapOrderDescription(row.OrderDescription),
     total,
     notInErp,
+    errors,
   };
 }
 
 function buildStats(summaryRows) {
   const total = summaryRows.reduce((sum, row) => sum + row.total, 0);
   const pending = summaryRows.reduce((sum, row) => sum + row.notInErp, 0);
+  const errors = summaryRows.reduce((sum, row) => sum + row.errors, 0);
   const integrated = total - pending;
+  const totalInvoices = summaryRows
+    .filter(row => row.orderType === 'invoice')
+    .reduce((sum, row) => sum + row.total, 0);
+  const totalCreditNotes = summaryRows
+    .filter(row => row.orderType === 'credit_note')
+    .reduce((sum, row) => sum + row.total, 0);
+  const totalPayments = summaryRows
+    .filter(row => row.orderType === 'payment')
+    .reduce((sum, row) => sum + row.total, 0);
   return {
     totalInvoices: total,
     integrated,
     pending,
-    failed: 0,
+    failed: errors,
+    totalInvoicesCount: totalInvoices,
+    totalCreditNotesCount: totalCreditNotes,
+    totalPaymentsCount: totalPayments,
+    errorTransactionsCount: errors,
     lastUpdated: new Date(),
   };
 }
@@ -83,10 +99,12 @@ function buildBreakdowns(summaryRows) {
 
     const show = showMap.get(showId);
     const integratedCount = Math.max(0, row.total - row.notInErp);
-    const pendingCount = row.notInErp;
+    const failedCount = row.errors;
+    const pendingCount = Math.max(0, row.notInErp - failedCount);
     show.total += row.total;
     show.integrated += integratedCount;
     show.pending += pendingCount;
+    show.failed += failedCount;
 
     let store = show.stores.find(s => s.storeId === showId);
     if (!store) {
@@ -108,6 +126,7 @@ function buildBreakdowns(summaryRows) {
         : 'creditNotes';
     store[typeKey].integrated += integratedCount;
     store[typeKey].pending += pendingCount;
+    store[typeKey].failed += failedCount;
   });
 
   return Array.from(showMap.values());
@@ -149,7 +168,8 @@ async function fetchRecords() {
           ELSE 'Other'
       END AS OrderDescription,
       COUNT(sTranNo) AS TOTAL,
-      SUM(CASE WHEN nPosted <> 1 THEN 1 ELSE 0 END) AS [NOT IN ERP]
+      SUM(CASE WHEN nPosted <> 1 THEN 1 ELSE 0 END) AS [NOT IN ERP],
+      SUM(CASE WHEN nPosted = -99 THEN 1 ELSE 0 END) AS Errors
     FROM tblorders
     WHERE CAST(EntryDate AS DATE) = CAST(GETDATE() AS DATE)
       AND OrderType <> 1
@@ -176,6 +196,33 @@ async function fetchIntegrationErrors() {
       lLogNO
     FROM tblIntegrationLogDtl 
     WHERE lLogNo = (SELECT MAX(lLogNO) FROM tblIntegrationLogHdr)
+      AND sMessage NOT IN ('Posting unsuccessful.', 'Started.', 'Completed.')
+      AND sMessage NOT LIKE 'Records to process:%'
+      AND sMessage NOT LIKE 'No credit notes found%'
+      AND sMessage NOT LIKE 'No invoices found%'
+      AND sMessage NOT LIKE 'Sage 300 Error: G/L transaction creation completed.'
+      AND sMessage NOT LIKE 'Sage 300 Error: Invoice posting sequence%'
+      AND sTranType NOT IN (
+        'Claim transactions',
+        'Claim transactions - Stock Adjustments',
+        'Claim transactions - IBT',
+        'Claim transactions - POS',
+        'Sage 300 Retail',
+        'ACCPAC',
+        'Claim transactions - PO',
+        'PO - Orders',
+        'PO - Receipts',
+        'PO - Invoices',
+        'PO - Returns',
+        'PO - Credit/Debit Notes',
+        'Stock Adjustments',
+        'Stock adjustments',
+        'IBT',
+        'IC Day-End',
+        'Customers',
+        'Receipts',
+        'Posting AR Receipt Batch(es)'
+      )
   `);
   return result.recordset;
 }

@@ -6,7 +6,7 @@ import { IntegrationTable } from '@/components/dashboard/IntegrationTable';
 import { ShowBreakdownCard } from '@/components/dashboard/ShowBreakdownCard';
 import { NotInErpSummary } from '@/components/dashboard/NotInErpSummary';
 import { FailedIntegrationSummary } from '@/components/dashboard/FailedIntegrationSummary';
-import { DashboardStats, OrderSummaryRow, ShowBreakdown } from '@/types/integration';
+import { DashboardStats, IntegrationErrorLog, OrderSummaryRow, ShowBreakdown } from '@/types/integration';
 
 const REFRESH_INTERVAL = 900; 
 const API_BASE = 'http://localhost:5000';
@@ -17,23 +17,37 @@ const Index = () => {
     integrated: 0,
     pending: 0,
     failed: 0,
+    totalInvoicesCount: 0,
+    totalCreditNotesCount: 0,
+    totalPaymentsCount: 0,
+    errorTransactionsCount: 0,
     lastUpdated: new Date(),
   });
   const [breakdowns, setBreakdowns] = useState<ShowBreakdown[]>([]);
   const [records, setRecords] = useState<OrderSummaryRow[]>([]);
+  const [integrationErrors, setIntegrationErrors] = useState<IntegrationErrorLog[]>([]);
 
   const handleRefresh = useCallback(async () => {
-    const response = await fetch(`${API_BASE}/api/dashboard`);
-    if (!response.ok) {
+    const [dashboardResponse, errorsResponse] = await Promise.all([
+      fetch(`${API_BASE}/api/dashboard`),
+      fetch(`${API_BASE}/api/integration-errors`),
+    ]);
+    if (!dashboardResponse.ok) {
       throw new Error('Failed to fetch dashboard data.');
     }
-    const data = await response.json();
+    const data = await dashboardResponse.json();
     setStats({
       ...data.stats,
       lastUpdated: new Date(data.stats.lastUpdated),
     });
     setBreakdowns(data.breakdowns);
     setRecords(data.records);
+    if (errorsResponse.ok) {
+      const errorsData = await errorsResponse.json();
+      setIntegrationErrors(errorsData);
+    } else {
+      setIntegrationErrors([]);
+    }
   }, []);
 
   useEffect(() => {
@@ -69,12 +83,6 @@ const Index = () => {
         {/* Stats Grid */}
         <section className="data-grid mb-8">
           <StatCard
-            title="Total Documents"
-            value={stats.totalInvoices}
-            icon={FileStack}
-            description="All invoices, payments & credit notes"
-          />
-          <StatCard
             title="Integrated"
             value={stats.integrated}
             icon={FileCheck}
@@ -89,11 +97,31 @@ const Index = () => {
             description="Awaiting integration"
           />
           <StatCard
-            title="Failed"
-            value={stats.failed}
+            title="Total Invoices"
+            value={stats.totalInvoicesCount}
+            icon={FileStack}
+            description="Invoices created today"
+          />
+          <StatCard
+            title="Total Credit Notes"
+            value={stats.totalCreditNotesCount}
+            icon={FileCheck}
+            variant="success"
+            description="Credit notes created today"
+          />
+          <StatCard
+            title="Total Payments"
+            value={stats.totalPaymentsCount}
+            icon={FileCheck}
+            variant="warning"
+            description="Payments created today"
+          />
+          <StatCard
+            title="Failed (Errors) "
+            value={stats.errorTransactionsCount}
             icon={AlertTriangle}
             variant="destructive"
-            description="Requires attention"
+            description="Transactions required attention"
           />
         </section>
 
@@ -112,7 +140,7 @@ const Index = () => {
             <span className="w-1 h-6 bg-destructive rounded-full" />
             Integration Errors
           </h2>
-          <FailedIntegrationSummary breakdowns={breakdowns} />
+          <FailedIntegrationSummary errors={integrationErrors} />
         </section>
 
         {/* Show Breakdowns */}

@@ -40,6 +40,10 @@ export interface DashboardStats {
   integrated: number;
   pending: number;
   failed: number;
+  totalInvoicesCount: number;
+  totalCreditNotesCount: number;
+  totalPaymentsCount: number;
+  errorTransactionsCount: number;
   lastUpdated: Date;
 }
 
@@ -50,4 +54,16 @@ export interface OrderSummaryRow {
   orderType: TransactionType;
   total: number;
   notInErp: number;
+  errors: number;
+}
+
+export interface IntegrationErrorLog {
+  TransType: string;
+  TransDate: string;
+  TransTime: string;
+  TransNo: string;
+  CustomerNo: string;
+  ItemNo: string;
+  Message: string;
+  lLogNO: number;
 }
