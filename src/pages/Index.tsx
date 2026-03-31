@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
-import { FileCheck, Clock, AlertTriangle, FileStack, Activity } from 'lucide-react';
+import { FileCheck, Clock, AlertTriangle, FileStack, Activity, FileText, CreditCard, Receipt } from 'lucide-react';
 import { StatCard } from '@/components/dashboard/StatCard';
 import { RefreshTimer } from '@/components/dashboard/RefreshTimer';
 import { IntegrationTable } from '@/components/dashboard/IntegrationTable';
@@ -20,6 +20,9 @@ const Index = () => {
     totalInvoicesCount: 0,
     totalCreditNotesCount: 0,
     totalPaymentsCount: 0,
+    pendingInvoices: 0,
+    pendingCreditNotes: 0,
+    pendingPayments: 0,
     errorTransactionsCount: 0,
     lastUpdated: new Date(),
   });
@@ -97,6 +100,27 @@ const Index = () => {
             description="Awaiting integration"
           />
           <StatCard
+            title="Pending Invoices"
+            value={stats.pendingInvoices}
+            icon={FileText}
+            variant="warning"
+            description="Pending invoice integrations"
+          />
+          <StatCard
+            title="Pending Credit Notes"
+            value={stats.pendingCreditNotes}
+            icon={CreditCard}
+            variant="warning"
+            description="Pending credit note integrations"
+          />
+          <StatCard
+            title="Pending Payments"
+            value={stats.pendingPayments}
+            icon={Receipt}
+            variant="warning"
+            description="Pending payment integrations"
+          />
+          <StatCard
             title="Total Invoices"
             value={stats.totalInvoicesCount}
             icon={FileStack}
@@ -105,14 +129,14 @@ const Index = () => {
           <StatCard
             title="Total Credit Notes"
             value={stats.totalCreditNotesCount}
-            icon={FileCheck}
+            icon={CreditCard}
             variant="success"
             description="Credit notes created today"
           />
           <StatCard
             title="Total Payments"
             value={stats.totalPaymentsCount}
-            icon={FileCheck}
+            icon={Receipt}
             variant="warning"
             description="Payments created today"
           />

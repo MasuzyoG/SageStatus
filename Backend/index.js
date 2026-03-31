@@ -55,9 +55,10 @@ function toSummaryRow(row) {
 
 function buildStats(summaryRows) {
   const total = summaryRows.reduce((sum, row) => sum + row.total, 0);
-  const pending = summaryRows.reduce((sum, row) => sum + row.notInErp, 0);
   const errors = summaryRows.reduce((sum, row) => sum + row.errors, 0);
-  const integrated = total - pending;
+  const pending = summaryRows.reduce((sum, row) => sum + Math.max(0, row.notInErp - row.errors), 0);
+  const integrated = total - pending - errors;
+
   const totalInvoices = summaryRows
     .filter(row => row.orderType === 'invoice')
     .reduce((sum, row) => sum + row.total, 0);
@@ -67,6 +68,17 @@ function buildStats(summaryRows) {
   const totalPayments = summaryRows
     .filter(row => row.orderType === 'payment')
     .reduce((sum, row) => sum + row.total, 0);
+
+  const pendingInvoices = summaryRows
+    .filter(row => row.orderType === 'invoice')
+    .reduce((sum, row) => sum + Math.max(0, row.notInErp - row.errors), 0);
+  const pendingCreditNotes = summaryRows
+    .filter(row => row.orderType === 'credit_note')
+    .reduce((sum, row) => sum + Math.max(0, row.notInErp - row.errors), 0);
+  const pendingPayments = summaryRows
+    .filter(row => row.orderType === 'payment')
+    .reduce((sum, row) => sum + Math.max(0, row.notInErp - row.errors), 0);
+
   return {
     totalInvoices: total,
     integrated,
@@ -75,6 +87,9 @@ function buildStats(summaryRows) {
     totalInvoicesCount: totalInvoices,
     totalCreditNotesCount: totalCreditNotes,
     totalPaymentsCount: totalPayments,
+    pendingInvoices,
+    pendingCreditNotes,
+    pendingPayments,
     errorTransactionsCount: errors,
     lastUpdated: new Date(),
   };
@@ -169,7 +184,7 @@ async function fetchRecords() {
       END AS OrderDescription,
       COUNT(sTranNo) AS TOTAL,
       SUM(CASE WHEN nPosted <> 1 THEN 1 ELSE 0 END) AS [NOT IN ERP],
-      SUM(CASE WHEN nPosted = -99 THEN 1 ELSE 0 END) AS Errors
+      SUM(CASE WHEN nPosted IN (-99, -41) THEN 1 ELSE 0 END) AS Errors
     FROM tblorders
     WHERE CAST(EntryDate AS DATE) = CAST(GETDATE() AS DATE)
       AND OrderType <> 1

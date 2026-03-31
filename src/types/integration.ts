@@ -43,6 +43,9 @@ export interface DashboardStats {
   totalInvoicesCount: number;
   totalCreditNotesCount: number;
   totalPaymentsCount: number;
+  pendingInvoices: number;
+  pendingCreditNotes: number;
+  pendingPayments: number;
   errorTransactionsCount: number;
   lastUpdated: Date;
 }

@@ -45,7 +45,7 @@ npm run dev
 
 ## Notes
 - The backend query filters to **today’s** records using `EntryDate`.
-- `nPosted = -99` is treated as an error.
+- `nPosted IN (-99, -41)` is treated as an error.
 - `nPosted <> 1` is treated as “Not in ERP”.
 
 ## Environment Variables
